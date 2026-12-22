@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react';
+import { Header } from '@/components/Header';
+import { HomePage } from '@/pages/HomePage';
+import { FindPage } from '@/pages/FindPage';
+import { AssessPage } from '@/pages/AssessPage';
+import { PlanPage } from '@/pages/PlanPage';
+import { situations, customSituation } from '@/data/situations';
+import { useTheme } from '@/hooks/useTheme';
+import type { Situation, SituationAnswers } from '@/types';
+
+type Route =
+  | { page: 'home' }
+  | { page: 'find' }
+  | { page: 'assess'; situation: Situation }
+  | { page: 'plan'; situation: Situation; answers: SituationAnswers; customNote?: string };
+
+function parseHash(): Route {
+  if (window.location.hash === '#/find') return { page: 'find' };
+  return { page: 'home' };
+}
+
+function App() {
+  const [route, setRoute] = useState<Route>(parseHash);
+  const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [route]);
+
+  const goHome = () => {
+    window.location.hash = '';
+    setRoute({ page: 'home' });
+  };
+
+  const handleSelect = (situation: Situation) => setRoute({ page: 'assess', situation });
+
+  const handleCustom = (description: string) => {
+    setRoute({ page: 'plan', situation: customSituation, answers: {}, customNote: description });
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <Header onHome={goHome} theme={theme} onToggleTheme={toggleTheme} />
+      <div className="flex-1">
+        {route.page === 'home' && <HomePage />}
+        {route.page === 'find' && (
+          <FindPage onSelect={handleSelect} onCustom={handleCustom} />
+        )}
+        {route.page === 'assess' && (
+          <AssessPage
+            situation={route.situation}
+            onComplete={(answers) => setRoute({ page: 'plan', situation: route.situation, answers })}
+            onBack={() => setRoute({ page: 'find' })}
+          />
+        )}
+        {route.page === 'plan' && (
+          <PlanPage
+            situation={route.situation}
+            answers={route.answers}
+            customNote={route.customNote}
+            onBack={() => setRoute({ page: 'assess', situation: route.situation })}
+            onRestart={() => {
+              window.location.hash = '#/find';
+              setRoute({ page: 'find' });
+            }}
+          />
+        )}
+      </div>
+      <footer className="border-t border-ink-100 bg-white dark:border-ink-800 dark:bg-ink-900">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-ink-500 sm:flex-row sm:px-6">
+          <p>
+            <span className="font-bold text-ink-800">PatchUp</span> - a prototype. Sample
+            guidance only, nothing is stored or shared. Emergency contacts are India-specific.
+          </p>
+          <p>In an emergency, call 112 or your local emergency services.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default App;
