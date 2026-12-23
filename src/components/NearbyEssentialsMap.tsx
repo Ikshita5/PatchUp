@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MapContainer,
   TileLayer,
@@ -21,6 +21,7 @@ import {
   MapPin,
   Loader2,
   AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 
 type CategoryKey = 'hospital' | 'police' | 'fire_station' | 'pharmacy';
@@ -29,35 +30,61 @@ interface CategoryDef {
   key: CategoryKey;
   label: string;
   icon: typeof Hospital;
-  /** Overpass amenity/police/fire_station value. */
-  osm: string;
+  /** Overpass tag selectors for this category. */
+  selectors: { tag: string; value: string }[];
 }
 
 const CATEGORIES: CategoryDef[] = [
-  { key: 'hospital', label: 'Hospitals', icon: Hospital, osm: 'hospital' },
-  { key: 'police', label: 'Police', icon: Shield, osm: 'police' },
-  { key: 'fire_station', label: 'Fire stations', icon: Flame, osm: 'fire_station' },
-  { key: 'pharmacy', label: 'Pharmacies', icon: Pill, osm: 'pharmacy' },
+  {
+    key: 'hospital',
+    label: 'Hospitals',
+    icon: Hospital,
+    // Hospitals plus clearly medical facilities (clinics), kept distinguishable.
+    selectors: [
+      { tag: 'amenity', value: 'hospital' },
+      { tag: 'healthcare', value: 'hospital' },
+      { tag: 'amenity', value: 'clinic' },
+    ],
+  },
+  { key: 'police', label: 'Police', icon: Shield, selectors: [{ tag: 'amenity', value: 'police' }] },
+  { key: 'fire_station', label: 'Fire stations', icon: Flame, selectors: [{ tag: 'amenity', value: 'fire_station' }] },
+  {
+    key: 'pharmacy',
+    label: 'Pharmacies',
+    icon: Pill,
+    selectors: [
+      { tag: 'amenity', value: 'pharmacy' },
+      { tag: 'healthcare', value: 'pharmacy' },
+    ],
+  },
 ];
 
 interface Place {
-  id: number;
+  /** OSM element type + id, used for deduplication. */
+  osmKey: string;
   name: string;
   lat: number;
   lon: number;
   tags: Record<string, string>;
   distanceKm: number;
+  isClinic: boolean;
 }
 
 type Status =
   | { kind: 'idle' }
   | { kind: 'locating' }
-  | { kind: 'searching'; area: string }
+  | { kind: 'searching'; area: string; radiusKm: number }
+  | { kind: 'empty'; radiusKm: number; area: string }
   | { kind: 'error'; message: string };
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const DEFAULT_VIEW: [number, number] = [20.5937, 78.9629]; // India overview
+const RADII_KM = [3.5, 8, 15, 20];
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
 function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const R = 6371;
@@ -67,6 +94,51 @@ function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): nu
     Math.sin(dLat / 2) ** 2 +
     Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.asin(Math.sqrt(s));
+}
+
+function validCoords(lat: number, lon: number): boolean {
+  return (
+    Number.isFinite(lat) && Number.isFinite(lon) &&
+    lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
+  );
+}
+
+interface OverpassElement {
+  type: string;
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+/** Runs one Overpass query against the first working endpoint.
+ *  Throws on total failure; returns parsed elements. */
+async function runOverpass(query: string, signal: AbortSignal): Promise<OverpassElement[]> {
+  let lastError: unknown = null;
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      // URLSearchParams sends Content-Type: application/x-www-form-urlencoded.
+      // A raw string body would send text/plain, which Overpass rejects (HTTP 406).
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        body: new URLSearchParams({ data: query }),
+        signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        // Some mirrors answer 200 with an HTML error page.
+        throw new Error('invalid response');
+      }
+      const data = (await res.json()) as { elements?: OverpassElement[] };
+      return Array.isArray(data.elements) ? data.elements : [];
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err;
+      lastError = err;
+    }
+  }
+  throw lastError ?? new Error('overpass failed');
 }
 
 /** Recentres the map whenever the target view changes. */
@@ -85,56 +157,118 @@ export function NearbyEssentialsMap() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [selected, setSelected] = useState<Place | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [lastRadiusKm, setLastRadiusKm] = useState<number | null>(null);
   const [manualQuery, setManualQuery] = useState('');
-  const mapRef = useRef<L.Map | null>(null);
 
-  const fetchPlaces = useCallback(
+  // Search bookkeeping: active request cancellation + short-lived result cache.
+  const abortRef = useRef<AbortController | null>(null);
+  const cacheRef = useRef<Map<string, { at: number; places: Place[]; radiusKm: number }>>(new Map());
+  const lastSearchRef = useRef<string>('');
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const search = useCallback(
     async (lat: number, lon: number, cat: CategoryDef, areaLabel: string) => {
-      setStatus({ kind: 'searching', area: areaLabel });
+      if (!validCoords(lat, lon)) {
+        setStatus({ kind: 'error', message: 'The selected location is not valid. Please search again.' });
+        return;
+      }
+
+      // Skip identical repeated searches (same rounded coords + category).
+      const cacheKey = `${lat.toFixed(4)}|${lon.toFixed(4)}|${cat.key}`;
+      if (cacheKey === lastSearchRef.current && status.kind !== 'error') return;
+      lastSearchRef.current = cacheKey;
+
+      const cached = cacheRef.current.get(cacheKey);
+      if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
+        setPlaces(cached.places);
+        setLastRadiusKm(cached.radiusKm);
+        setSelected(null);
+        setStatus(
+          cached.places.length === 0
+            ? { kind: 'empty', radiusKm: cached.radiusKm, area: areaLabel }
+            : { kind: 'idle' },
+        );
+        return;
+      }
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setSelected(null);
       setPlaces([]);
-      const radius = 3500;
-      const filter = cat.osm === 'police' ? 'police' : cat.osm;
-      const q =
-        `[out:json][timeout:25];(` +
-        `node(around:${radius},${lat},${lon})["amenity"="${filter}"];` +
-        `way(around:${radius},${lat},${lon})["amenity"="${filter}"];` +
-        `);out center 60;`;
+
       try {
-        const res = await fetch(OVERPASS_URL, { method: 'POST', body: `data=${encodeURIComponent(q)}` });
-        if (!res.ok) throw new Error('overpass');
-        const data = (await res.json()) as {
-          elements: { id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }[];
-        };
-        const found: Place[] = data.elements
-          .map((el) => {
+        // Progressive radius: expand only after a successful response with zero results.
+        for (const radiusKm of RADII_KM) {
+          setStatus({ kind: 'searching', area: areaLabel, radiusKm });
+          const radiusM = Math.round(radiusKm * 1000);
+          const clauses = cat.selectors
+            .map(
+              ({ tag, value }) =>
+                `node(around:${radiusM},${lat},${lon})["${tag}"="${value}"];` +
+                `way(around:${radiusM},${lat},${lon})["${tag}"="${value}"];` +
+                `relation(around:${radiusM},${lat},${lon})["${tag}"="${value}"];`,
+            )
+            .join('');
+          const query = `[out:json][timeout:25];(${clauses});out center 80;`;
+
+          const elements = await runOverpass(query, controller.signal);
+
+          const seen = new Set<string>();
+          const found: Place[] = [];
+          for (const el of elements) {
             const plat = el.lat ?? el.center?.lat;
             const plon = el.lon ?? el.center?.lon;
-            if (plat == null || plon == null) return null;
-            const name = el.tags?.name ?? el.tags?.['brand'] ?? 'Unnamed facility';
-            return {
-              id: el.id,
-              name,
+            const osmKey = `${el.type}/${el.id}`;
+            if (plat == null || plon == null || !validCoords(plat, plon)) continue;
+            if (seen.has(osmKey)) continue;
+            seen.add(osmKey);
+            const tags = el.tags ?? {};
+            found.push({
+              osmKey,
+              name: tags.name ?? tags.brand ?? 'Unnamed facility',
               lat: plat,
               lon: plon,
-              tags: el.tags ?? {},
+              tags,
               distanceKm: haversineKm(lat, lon, plat, plon),
-            } as Place;
-          })
-          .filter((p): p is Place => p !== null)
-          .sort((a, b) => a.distanceKm - b.distanceKm)
-          .slice(0, 40);
-        setPlaces(found);
-        setStatus({ kind: 'idle' });
-      } catch {
-        setStatus({
-          kind: 'error',
-          message: 'Could not load nearby places right now. The map data service may be busy - please try again in a moment.',
-        });
+              isClinic: tags.amenity === 'clinic' || tags.healthcare === 'clinic',
+            });
+          }
+          found.sort((a, b) => a.distanceKm - b.distanceKm);
+
+          // Category safety net: if the query somehow matched nothing usable,
+          // keep expanding only on genuinely empty successful responses.
+          if (found.length > 0) {
+            const trimmed = found.slice(0, 60);
+            cacheRef.current.set(cacheKey, { at: Date.now(), places: trimmed, radiusKm });
+            setPlaces(trimmed);
+            setLastRadiusKm(radiusKm);
+            setStatus({ kind: 'idle' });
+            return;
+          }
+          setLastRadiusKm(radiusKm);
+        }
+        // All radii returned successfully with zero results.
+        cacheRef.current.set(cacheKey, { at: Date.now(), places: [], radiusKm: RADII_KM[RADII_KM.length - 1] });
+        setPlaces([]);
+        setStatus({ kind: 'empty', radiusKm: RADII_KM[RADII_KM.length - 1], area: areaLabel });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        lastSearchRef.current = '';
+        setStatus({ kind: 'error', message: 'Nearby locations are temporarily unavailable. Please try again.' });
       }
     },
-    [],
+    [status.kind],
   );
+
+  const retryLast = useCallback(() => {
+    if (!origin) return;
+    const cat = CATEGORIES.find((c) => c.key === activeCat)!;
+    lastSearchRef.current = '';
+    search(origin.lat, origin.lon, cat, 'your search area');
+  }, [origin, activeCat, search]);
 
   const useMyLocation = () => {
     if (!('geolocation' in navigator)) {
@@ -149,7 +283,8 @@ export function NearbyEssentialsMap() {
         setCenter([lat, lon]);
         setOrigin({ lat, lon });
         const cat = CATEGORIES.find((c) => c.key === activeCat)!;
-        fetchPlaces(lat, lon, cat, 'your location');
+        lastSearchRef.current = '';
+        search(lat, lon, cat, 'your location');
       },
       (err) => {
         setStatus({
@@ -172,17 +307,22 @@ export function NearbyEssentialsMap() {
     try {
       const res = await fetch(`${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=json&limit=1`);
       if (!res.ok) throw new Error('nominatim');
-      const results = (await res.json()) as { lat: string; lon: string; display_name: string }[];
+      const results = (await res.json()) as { lat: string; lon: string }[];
       if (results.length === 0) {
         setStatus({ kind: 'error', message: `No place found for "${q}". Try adding the state or country.` });
         return;
       }
       const lat = parseFloat(results[0].lat);
       const lon = parseFloat(results[0].lon);
+      if (!validCoords(lat, lon)) {
+        setStatus({ kind: 'error', message: 'The search returned an invalid location. Please try another query.' });
+        return;
+      }
       setCenter([lat, lon]);
       setOrigin({ lat, lon });
       const cat = CATEGORIES.find((c) => c.key === activeCat)!;
-      await fetchPlaces(lat, lon, cat, q);
+      lastSearchRef.current = '';
+      await search(lat, lon, cat, q);
     } catch {
       setStatus({ kind: 'error', message: 'The location search service is unavailable right now. Please try again shortly.' });
     }
@@ -190,7 +330,14 @@ export function NearbyEssentialsMap() {
 
   const pickCategory = (cat: CategoryDef) => {
     setActiveCat(cat.key);
-    if (origin) fetchPlaces(origin.lat, origin.lon, cat, 'selected area');
+    if (origin) {
+      lastSearchRef.current = '';
+      search(origin.lat, origin.lon, cat, 'selected area');
+    } else {
+      setSelected(null);
+      setPlaces([]);
+      setStatus({ kind: 'idle' });
+    }
   };
 
   const catDef = CATEGORIES.find((c) => c.key === activeCat)!;
@@ -268,7 +415,7 @@ export function NearbyEssentialsMap() {
         </div>
       </div>
 
-      {/* Status strip */}
+      {/* Status strip: distinguishes searching, service error and true empty results */}
       {status.kind !== 'idle' && (
         <div
           className={`flex items-start gap-2 border-b px-4 py-2.5 text-xs leading-relaxed ${
@@ -283,9 +430,22 @@ export function NearbyEssentialsMap() {
           ) : (
             <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />
           )}
-          {status.kind === 'locating' && 'Getting your location...'}
-          {status.kind === 'searching' && `Finding ${catDef.label.toLowerCase()} near ${status.area}...`}
-          {status.kind === 'error' && status.message}
+          <div className="flex-1">
+            {status.kind === 'locating' && 'Getting your location...'}
+            {status.kind === 'searching' &&
+              `Finding ${catDef.label.toLowerCase()} near ${status.area} (searching within ${status.radiusKm} km)...`}
+            {status.kind === 'empty' &&
+              `No mapped locations found in this area (searched up to ${status.radiusKm} km). Try searching a wider location.`}
+            {status.kind === 'error' && status.message}
+          </div>
+          {status.kind === 'error' && origin && (
+            <button
+              onClick={retryLast}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-coral-300 px-2.5 py-1 font-semibold text-coral-700 transition-colors hover:bg-coral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 dark:border-coral-500/50 dark:text-coral-300 dark:hover:bg-coral-500/20"
+            >
+              <RotateCcw className="h-3 w-3" /> Retry
+            </button>
+          )}
         </div>
       )}
 
@@ -296,9 +456,6 @@ export function NearbyEssentialsMap() {
           zoom={4}
           scrollWheelZoom={false}
           className="h-full w-full"
-          ref={(m) => {
-            mapRef.current = m ?? null;
-          }}
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -316,11 +473,11 @@ export function NearbyEssentialsMap() {
           )}
           {places.map((p) => (
             <Marker
-              key={p.id}
+              key={p.osmKey}
               position={[p.lat, p.lon]}
               icon={L.divIcon({
                 className: '',
-                html: `<span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ef786b;box-shadow:0 2px 6px rgba(40,45,53,.35);border:2px solid #fff;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(45deg)">${catGlyph(catDef.osm)}</svg></span>`,
+                html: `<span style="display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ef786b;box-shadow:0 2px 6px rgba(40,45,53,.35);border:2px solid #fff;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(45deg)">${catGlyph(catDef.key)}</svg></span>`,
                 iconSize: [26, 26],
                 iconAnchor: [13, 26],
                 popupAnchor: [0, -24],
@@ -336,7 +493,14 @@ export function NearbyEssentialsMap() {
           <aside className="absolute bottom-3 left-3 right-3 z-[500] rounded-xl border border-ink-200/80 bg-white/95 p-4 shadow-lg backdrop-blur-sm dark:border-ink-700 dark:bg-ink-900/95">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-display text-sm font-bold text-ink-900 dark:text-ink-100">{selected.name}</p>
+                <p className="font-display text-sm font-bold text-ink-900 dark:text-ink-100">
+                  {selected.name}
+                  {selected.isClinic && (
+                    <span className="ml-2 rounded-full bg-mint-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-mint-700 dark:bg-mint-500/15 dark:text-mint-300">
+                      Clinic / medical centre
+                    </span>
+                  )}
+                </p>
                 {addressOf(selected) && (
                   <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-500 dark:text-ink-400">
                     <MapPin className="h-3 w-3 shrink-0" /> {addressOf(selected)}
@@ -380,12 +544,12 @@ export function NearbyEssentialsMap() {
 
       {/* Result count / empty state */}
       <div className="border-t border-ink-200/70 px-4 py-2.5 text-xs text-ink-500 dark:border-ink-800 dark:text-ink-400" aria-live="polite">
-        {status.kind === 'searching' || status.kind === 'locating'
+        {busy
           ? 'Updating results...'
           : origin
             ? places.length > 0
-              ? `${places.length} ${catDef.label.toLowerCase()} within 3.5 km of the search point. Click a marker for details.`
-              : `No ${catDef.label.toLowerCase()} found within 3.5 km. Try a bigger city or another category.`
+              ? `${places.length} ${catDef.label.toLowerCase()} within ${lastRadiusKm ?? 3.5} km of the search point. Click a marker for details.`
+              : 'No results to show for the current search.'
             : 'Use my location or search an area to see nearby facilities. Location is optional and never stored.'}
       </div>
     </div>
