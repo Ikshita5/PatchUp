@@ -15,8 +15,13 @@ type Route =
   | { page: 'plan'; situation: Situation; answers: SituationAnswers; customNote?: string };
 
 function parseHash(): Route {
-  if (window.location.hash === '#/find') return { page: 'find' };
+  if (window.location.hash.startsWith('#/find')) return { page: 'find' };
   return { page: 'home' };
+}
+
+function parseHashCategory(): string | null {
+  const match = window.location.hash.match(/[?&]category=([a-z-]+)/);
+  return match ? match[1] : null;
 }
 
 function App() {
@@ -50,7 +55,12 @@ function App() {
       <div className="flex-1">
         {route.page === 'home' && <HomePage />}
         {route.page === 'find' && (
-          <FindPage onSelect={handleSelect} onCustom={handleCustom} />
+          <FindPage
+            key={parseHashCategory() ?? 'all'}
+            onSelect={handleSelect}
+            onCustom={handleCustom}
+            initialCategory={parseHashCategory()}
+          />
         )}
         {route.page === 'assess' && (
           <AssessPage

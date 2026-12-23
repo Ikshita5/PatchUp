@@ -8,6 +8,7 @@ import { EmergencyHelp } from '@/components/EmergencyHelp';
 interface FindPageProps {
   onSelect: (situation: Situation) => void;
   onCustom: (description: string) => void;
+  initialCategory?: string | null;
 }
 
 const accentMap: Record<string, string> = {
@@ -18,9 +19,9 @@ const accentMap: Record<string, string> = {
   coral: 'bg-coral-50 text-coral-700 group-hover:bg-coral-100 dark:bg-coral-950 dark:text-coral-300 dark:group-hover:bg-coral-900',
 };
 
-export function FindPage({ onSelect, onCustom }: FindPageProps) {
+export function FindPage({ onSelect, onCustom, initialCategory = null }: FindPageProps) {
   const [query, setQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<string | null>(initialCategory);
   const [showCustom, setShowCustom] = useState(false);
   const [customText, setCustomText] = useState('');
 

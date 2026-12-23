@@ -100,7 +100,7 @@ export function HomePage() {
             return (
               <Link
                 key={cat.id}
-                href="#/find"
+                href={`#/find?category=${cat.id}`}
                 className="card card-hover animate-fade-up group p-5"
                 style={{ animationDelay: `${i * 60}ms` }}
               >
