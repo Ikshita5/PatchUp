@@ -8,56 +8,79 @@
     scroll-behavior: smooth;
   }
   body {
-    background-color: #f7f4f8;
-    background-image: linear-gradient(160deg, #efe9f7 0%, #fbeae4 48%, #e8efe6 100%);
+    background-color: #f4f3fa;
+    background-image:
+      radial-gradient(60rem 40rem at 85% -10%, rgba(169, 155, 255, 0.14), transparent 60%),
+      radial-gradient(50rem 36rem at -10% 30%, rgba(85, 214, 190, 0.08), transparent 60%),
+      linear-gradient(180deg, #f4f3fa 0%, #f0eef9 100%);
     background-attachment: fixed;
     @apply text-ink-900 font-sans transition-colors duration-300;
   }
   .dark body {
-    background-color: #221a26;
-    background-image: linear-gradient(160deg, #2a1f30 0%, #2e222b 48%, #232a23 100%);
+    background-color: #101326;
+    background-image:
+      radial-gradient(60rem 40rem at 85% -10%, rgba(169, 155, 255, 0.12), transparent 60%),
+      radial-gradient(50rem 36rem at -10% 30%, rgba(85, 214, 190, 0.06), transparent 60%),
+      linear-gradient(180deg, #101326 0%, #191d35 100%);
     @apply text-ink-100;
   }
   ::selection {
     @apply bg-plum-200 text-plum-950;
   }
   .dark ::selection {
-    @apply bg-plum-700 text-plum-50;
+    @apply bg-plum-700 text-ink-50;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-plum-600 px-7 py-3.5 text-base font-semibold text-white shadow-md shadow-plum-600/25 transition-all duration-200 hover:bg-plum-700 hover:shadow-lg hover:shadow-plum-600/30 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-ink-950;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-plum-600 px-7 py-3.5 text-base font-semibold text-ink-50 shadow-md shadow-plum-600/25 transition-all duration-200 hover:bg-plum-500 hover:shadow-lg hover:shadow-plum-500/35 hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400 focus-visible:ring-offset-2 dark:bg-plum-500 dark:text-ink-950 dark:hover:bg-plum-400 dark:shadow-plum-500/25 dark:focus-visible:ring-offset-ink-950;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink-200 bg-white px-6 py-3 text-base font-semibold text-ink-800 transition-all duration-200 hover:border-plum-300 hover:bg-plum-50 hover:text-plum-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-500 focus-visible:ring-offset-2 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:border-plum-500 dark:hover:bg-ink-800 dark:hover:text-plum-200 dark:focus-visible:ring-offset-ink-950;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-6 py-3 text-base font-semibold text-ink-800 transition-all duration-200 hover:border-plum-400 hover:text-plum-700 hover:shadow-md hover:shadow-plum-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400 focus-visible:ring-offset-2 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:hover:border-plum-500 dark:hover:text-plum-300 dark:focus-visible:ring-offset-ink-950;
   }
   .card {
-    @apply rounded-2xl border border-ink-100 bg-white shadow-sm transition-all duration-200 dark:border-ink-800 dark:bg-ink-900;
+    @apply rounded-2xl border border-ink-200/80 bg-white/90 shadow-sm backdrop-blur-sm transition-all duration-200 dark:border-ink-800 dark:bg-ink-900/80;
   }
   .card-hover {
-    @apply hover:shadow-lg hover:shadow-plum-100/70 hover:-translate-y-0.5 hover:border-plum-200 dark:hover:shadow-black/30 dark:hover:border-plum-800;
+    @apply hover:-translate-y-0.5 hover:border-plum-300 hover:shadow-lg hover:shadow-plum-500/10 dark:hover:border-plum-700 dark:hover:shadow-plum-950/60;
   }
   .surface {
     @apply bg-white dark:bg-ink-900;
   }
   .input-field {
-    @apply border-ink-200 bg-white text-ink-900 placeholder:text-ink-400 focus:border-plum-400 focus:ring-4 focus:ring-plum-100 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-100 dark:placeholder:text-ink-500 dark:focus:border-plum-500 dark:focus:ring-plum-900;
+    @apply border-ink-200 bg-white text-ink-900 placeholder:text-ink-400 focus:border-plum-400 focus:ring-4 focus:ring-plum-500/15 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:placeholder:text-ink-500 dark:focus:border-plum-500 dark:focus:ring-plum-500/20;
   }
   .chip-active {
-    @apply bg-plum-600 text-white shadow-sm;
+    @apply border border-plum-500 bg-plum-600 text-white shadow-sm shadow-plum-600/30 dark:bg-plum-500 dark:text-ink-950;
   }
   .chip-inactive {
-    @apply border border-ink-200 bg-white text-ink-600 hover:border-plum-300 hover:text-plum-800 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-300 dark:hover:border-plum-600 dark:hover:text-plum-200;
+    @apply border border-ink-200 bg-white/80 text-ink-600 hover:border-plum-400 hover:text-plum-700 dark:border-ink-700 dark:bg-ink-900/80 dark:text-ink-300 dark:hover:border-plum-600 dark:hover:text-plum-300;
   }
   .hero-gradient {
-    background-image: linear-gradient(180deg, rgba(239, 233, 247, 0.9) 0%, rgba(251, 234, 228, 0.6) 55%, rgba(232, 239, 230, 0.4) 100%);
+    background-image:
+      radial-gradient(55rem 30rem at 80% 0%, rgba(169, 155, 255, 0.16), transparent 65%),
+      linear-gradient(180deg, rgba(244, 243, 250, 0) 0%, rgba(244, 243, 250, 0.7) 100%);
   }
   .dark .hero-gradient {
-    background-image: linear-gradient(180deg, rgba(42, 31, 48, 0.9) 0%, rgba(46, 34, 43, 0.6) 55%, rgba(35, 42, 35, 0.4) 100%);
+    background-image:
+      radial-gradient(55rem 30rem at 80% 0%, rgba(169, 155, 255, 0.14), transparent 65%),
+      linear-gradient(180deg, rgba(16, 19, 38, 0) 0%, rgba(16, 19, 38, 0.7) 100%);
   }
   .section-gradient {
-    @apply bg-white/60 dark:bg-ink-900/60;
+    @apply bg-white/50 dark:bg-ink-900/40;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

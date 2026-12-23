@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { ArrowLeft, ArrowRight, ListChecks, AlertTriangle, ExternalLink } from 'lucide-react';
-import type { Situation, SituationAnswers } from '@/types';
+import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, AlertTriangle, ExternalLink, Check } from 'lucide-react';
+import type { Situation, SituationAnswers, AssessmentQuestion } from '@/types';
 import { getCategory } from '@/data/categories';
 import { UrgentBanner } from '@/components/UrgentBanner';
 
@@ -12,29 +12,64 @@ interface AssessPageProps {
 
 export function AssessPage({ situation, onComplete, onBack }: AssessPageProps) {
   const [answers, setAnswers] = useState<SituationAnswers>({});
+  const [stepIndex, setStepIndex] = useState(0);
   const [showUrgent, setShowUrgent] = useState(true);
   const cat = getCategory(situation.categoryId);
 
-  const answeredAll = situation.questions.every((q) => answers[q.id]?.trim());
+  const questions = situation.questions;
+  const current = questions[stepIndex];
+  const isLast = stepIndex === questions.length - 1;
+  const answered = current ? Boolean(answers[current.id]?.trim()) : false;
+
+  const answeredCount = useMemo(
+    () => questions.filter((q) => answers[q.id]?.trim()).length,
+    [questions, answers],
+  );
+  const progress = Math.round((answeredCount / questions.length) * 100);
+
+  const setAnswer = (id: string, value: string) =>
+    setAnswers((a) => ({ ...a, [id]: value }));
+
+  const goNext = () => {
+    if (!answered) return;
+    if (isLast) {
+      const allDone = questions.every((q) => answers[q.id]?.trim());
+      if (allDone) onComplete(answers);
+      return;
+    }
+    setStepIndex((i) => Math.min(i + 1, questions.length - 1));
+  };
 
   const optionClass = (selected: boolean) =>
-    `rounded-xl border px-4 py-3 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-500 ${
+    `rounded-xl border px-4 py-3 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400 ${
       selected
-        ? 'border-plum-500 bg-plum-50 text-plum-800 ring-1 ring-plum-500 dark:bg-plum-950 dark:text-plum-200'
-        : 'border-ink-200 bg-white text-ink-600 hover:border-plum-300 hover:text-ink-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-300 dark:hover:border-plum-600 dark:hover:text-ink-100'
+        ? 'border-plum-500 bg-plum-500/10 text-plum-800 ring-1 ring-plum-500 dark:border-lavender-400 dark:bg-lavender-500/15 dark:text-lavender-200 dark:ring-lavender-400'
+        : 'border-ink-200 bg-white text-ink-600 hover:border-plum-400 hover:text-ink-900 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-300 dark:hover:border-plum-500 dark:hover:text-ink-100'
     }`;
+
+  const answerButton = (q: AssessmentQuestion, opt: string, compact = false) => (
+    <button
+      key={opt}
+      type="button"
+      onClick={() => setAnswer(q.id, opt)}
+      aria-pressed={answers[q.id] === opt}
+      className={`${optionClass(answers[q.id] === opt)} ${compact ? 'flex-1 text-sm font-semibold' : 'text-left text-sm font-medium'}`}
+    >
+      {opt}
+    </button>
+  );
 
   return (
     <main className="mx-auto max-w-2xl animate-fade-in px-4 py-10 sm:px-6 sm:py-14">
       <button
         onClick={onBack}
-        className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-plum-700 dark:text-ink-400 dark:hover:text-plum-300"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-plum-600 dark:text-ink-400 dark:hover:text-plum-300"
       >
         <ArrowLeft className="h-4 w-4" /> All situations
       </button>
 
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-plum-50 text-plum-600 dark:bg-plum-950 dark:text-plum-300">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-plum-500/15 text-plum-600 dark:bg-plum-500/20 dark:text-plum-300">
           <cat.icon className="h-5 w-5" />
         </span>
         <span className="text-sm font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">{cat.name}</span>
@@ -52,7 +87,7 @@ export function AssessPage({ situation, onComplete, onBack }: AssessPageProps) {
       )}
 
       {situation.officialSources && situation.officialSources.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-lavender-200 bg-lavender-50/70 p-5 dark:border-lavender-900 dark:bg-lavender-950/40">
+        <div className="mt-6 rounded-2xl border border-lavender-500/30 bg-lavender-500/5 p-5 dark:border-lavender-500/25 dark:bg-lavender-500/10">
           <p className="text-xs font-bold uppercase tracking-wide text-lavender-800 dark:text-lavender-300">
             Official sources for this situation
           </p>
@@ -63,7 +98,7 @@ export function AssessPage({ situation, onComplete, onBack }: AssessPageProps) {
                   href={src.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-lavender-800 hover:text-plum-800 dark:text-lavender-200 dark:hover:text-plum-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-500"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-lavender-800 hover:text-plum-800 dark:text-lavender-200 dark:hover:text-plum-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> {src.label}
                 </a>
@@ -78,86 +113,107 @@ export function AssessPage({ situation, onComplete, onBack }: AssessPageProps) {
       )}
 
       <div className="card mt-8 p-6 sm:p-8">
-        <div className="mb-6 flex items-center gap-2.5">
-          <ListChecks className="h-5 w-5 text-sage-600 dark:text-sage-300" />
-          <h2 className="text-lg font-bold text-ink-900 dark:text-ink-100">Three quick questions</h2>
+        {/* Progress */}
+        <div className="mb-8">
+          <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
+            <span>
+              Question {stepIndex + 1} of {questions.length}
+            </span>
+            <span>{answeredCount} of {questions.length} answered</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-ink-200/70 dark:bg-ink-800" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-plum-500 to-lavender-400 transition-all duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <div className="mt-3 flex gap-1.5">
+            {questions.map((q, i) => {
+              const state = answers[q.id]?.trim() ? 'done' : i === stepIndex ? 'current' : 'upcoming';
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => setStepIndex(i)}
+                  aria-label={`Go to question ${i + 1}`}
+                  className={`h-1.5 flex-1 rounded-full transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400 ${
+                    state === 'done'
+                      ? 'bg-sage-400'
+                      : state === 'current'
+                        ? 'bg-plum-500'
+                        : 'bg-ink-200 dark:bg-ink-700'
+                  }`}
+                />
+              );
+            })}
+          </div>
         </div>
 
-        <form
-          className="space-y-7"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (answeredAll) onComplete(answers);
-          }}
-        >
-          {situation.questions.map((q, qi) => (
-            <fieldset key={q.id}>
-              <legend className="mb-3 flex items-baseline gap-2 text-base font-semibold text-ink-900 dark:text-ink-100">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-plum-50 text-xs font-bold text-plum-700 dark:bg-plum-950 dark:text-plum-300">
-                  {qi + 1}
-                </span>
-                {q.label}
-              </legend>
+        {current && (
+          <fieldset key={current.id} className="animate-fade-in">
+            <legend className="mb-4 flex items-baseline gap-2 text-lg font-semibold text-ink-900 dark:text-ink-100">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-plum-500/15 text-xs font-bold text-plum-700 dark:bg-plum-500/20 dark:text-plum-300">
+                {stepIndex + 1}
+              </span>
+              {current.label}
+            </legend>
 
-              {q.type === 'yesno' && (
-                <div className="flex gap-2">
-                  {['Yes', 'No'].map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setAnswers((a) => ({ ...a, [q.id]: opt }))}
-                      aria-pressed={answers[q.id] === opt}
-                      className={`flex-1 ${optionClass(answers[q.id] === opt)} text-sm font-semibold`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              )}
+            {current.type === 'yesno' && (
+              <div className="flex gap-2">
+                {['Yes', 'No'].map((opt) => answerButton(current, opt, true))}
+              </div>
+            )}
 
-              {q.type === 'choice' && (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {q.options?.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => setAnswers((a) => ({ ...a, [q.id]: opt }))}
-                      aria-pressed={answers[q.id] === opt}
-                      className={`${optionClass(answers[q.id] === opt)} text-left text-sm font-medium`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              )}
+            {current.type === 'choice' && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {current.options?.map((opt) => answerButton(current, opt))}
+              </div>
+            )}
 
-              {q.type === 'text' && (
-                <textarea
-                  rows={3}
-                  value={answers[q.id] ?? ''}
-                  onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
-                  placeholder="A sentence or two is plenty..."
-                  className="w-full rounded-xl border border-ink-200 bg-white p-4 text-sm outline-none transition-all focus:border-plum-400 focus:ring-4 focus:ring-plum-100 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:placeholder:text-ink-500 dark:focus:border-plum-500 dark:focus:ring-plum-900"
-                />
-              )}
-            </fieldset>
-          ))}
+            {current.type === 'text' && (
+              <textarea
+                rows={3}
+                value={answers[current.id] ?? ''}
+                onChange={(e) => setAnswer(current.id, e.target.value)}
+                placeholder="A sentence or two is plenty..."
+                className="w-full rounded-xl border border-ink-200 bg-white p-4 text-sm outline-none transition-all focus:border-plum-400 focus:ring-4 focus:ring-plum-500/15 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-100 dark:placeholder:text-ink-500 dark:focus:border-plum-500 dark:focus:ring-plum-500/20"
+              />
+            )}
+          </fieldset>
+        )}
 
-          <div className="flex items-center justify-between gap-4 border-t border-ink-100 pt-6 dark:border-ink-800">
-            <p className="flex items-center gap-1.5 text-xs text-ink-400 dark:text-ink-500">
+        <div className="mt-8 flex items-center justify-between gap-4 border-t border-ink-200/70 pt-6 dark:border-ink-800">
+          <button
+            type="button"
+            onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+            disabled={stepIndex === 0}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-plum-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-ink-500 dark:text-ink-400 dark:hover:text-plum-300"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back
+          </button>
+          <div className="flex items-center gap-3">
+            <p className="hidden items-center gap-1.5 text-xs text-ink-400 dark:text-ink-500 sm:flex">
               <AlertTriangle className="h-3.5 w-3.5" />
               Nothing is stored or sent anywhere.
             </p>
             <button
-              type="submit"
-              disabled={!answeredAll}
+              type="button"
+              onClick={goNext}
+              disabled={!answered}
               className="btn-primary !px-6 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:bg-plum-600 disabled:hover:shadow-sm"
             >
-              Build my plan
-              <ArrowRight className="h-5 w-5" />
+              {isLast ? (
+                <>
+                  Build my plan <Check className="h-5 w-5" />
+                </>
+              ) : (
+                <>
+                  Continue <ArrowRight className="h-5 w-5" />
+                </>
+              )}
             </button>
           </div>
-        </form>
+        </div>
       </div>
     </main>
   );
