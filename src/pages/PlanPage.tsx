@@ -2,9 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   RotateCcw,
-  Sun,
-  Sunrise,
-  MoonStar,
   CheckCircle2,
   Circle,
   Share2,
@@ -33,7 +30,7 @@ interface Stage {
   number: string;
   label: string;
   tagline: string;
-  icon: typeof Sun;
+  icon: typeof Zap;
   accentText: string;
   accentBg: string;
   nodeRing: string;
@@ -50,7 +47,7 @@ const stages: Stage[] = [
     tagline: 'The next hour. Stabilise, protect, breathe.',
     icon: Zap,
     accentText: 'text-coral-600 dark:text-coral-300',
-    accentBg: 'bg-coral-500/15 text-coral-600 dark:bg-coral-500/20 dark:text-coral-300',
+    accentBg: 'bg-blush-100 text-coral-600 dark:bg-coral-500/15 dark:text-coral-300',
     nodeRing: 'ring-coral-400',
     priority: 'Critical first',
   },
@@ -60,9 +57,9 @@ const stages: Stage[] = [
     label: 'Resolve remaining issues',
     tagline: 'Today and tomorrow. Fix, arrange, tell people.',
     icon: CalendarClock,
-    accentText: 'text-amber-600 dark:text-amber-300',
-    accentBg: 'bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
-    nodeRing: 'ring-amber-400',
+    accentText: 'text-mint-700 dark:text-mint-300',
+    accentBg: 'bg-mint-100 text-mint-700 dark:bg-mint-500/15 dark:text-mint-300',
+    nodeRing: 'ring-mint-400',
     priority: 'Then today',
   },
   {
@@ -72,7 +69,7 @@ const stages: Stage[] = [
     tagline: 'Afterwards. Recover and prevent a repeat.',
     icon: Sparkles,
     accentText: 'text-sage-600 dark:text-sage-300',
-    accentBg: 'bg-sage-500/15 text-sage-600 dark:bg-sage-500/20 dark:text-sage-300',
+    accentBg: 'bg-mint-100 text-sage-600 dark:bg-sage-500/15 dark:text-sage-300',
     nodeRing: 'ring-sage-400',
     priority: 'Afterwards',
   },
@@ -127,20 +124,20 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-plum-600 dark:text-ink-400 dark:hover:text-plum-300"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-coral-500 dark:text-ink-400 dark:hover:text-coral-300"
         >
           <ArrowLeft className="h-4 w-4" /> Change my answers
         </button>
         <button
           onClick={onRestart}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-plum-600 dark:text-ink-400 dark:hover:text-plum-300"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 transition-colors hover:text-coral-500 dark:text-ink-400 dark:hover:text-coral-300"
         >
           <RotateCcw className="h-4 w-4" /> Start over
         </button>
       </div>
 
       <div className="mt-4">
-        <span className="inline-flex items-center gap-2 rounded-full bg-plum-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-plum-700 dark:bg-plum-500/20 dark:text-plum-300">
+        <span className="inline-flex items-center gap-2 rounded-full bg-blush-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-coral-600 dark:bg-coral-500/15 dark:text-coral-300">
           <cat.icon className="h-3.5 w-3.5" /> {cat.name}
         </span>
       </div>
@@ -166,7 +163,7 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
 
       {/* Progress + copy */}
       <div className="card mt-8 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-200/70 bg-ink-100/50 px-6 py-4 dark:border-ink-800 dark:bg-ink-950/40">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-200/70 bg-mint-100/40 px-6 py-4 dark:border-ink-800 dark:bg-ink-950/40">
           <div className="flex items-center gap-3">
             <div className="relative h-11 w-11">
               <svg viewBox="0 0 36 36" className="h-11 w-11 -rotate-90">
@@ -175,7 +172,7 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
                   cx="18" cy="18" r="15.5" fill="none" strokeWidth="4"
                   strokeLinecap="round"
                   strokeDasharray={`${(progress / 100) * 97.4} 97.4`}
-                  className="stroke-sage-400 transition-all duration-500"
+                  className="stroke-sage-500 transition-all duration-500"
                 />
               </svg>
               <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-ink-800 dark:text-ink-100">
@@ -200,18 +197,18 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
           {/* Vertical connector line through the stage nodes */}
           <span
             aria-hidden
-            className="absolute left-9 top-10 hidden h-[calc(100%-6rem)] w-px bg-gradient-to-b from-coral-400/40 via-amber-400/30 to-sage-400/40 sm:block"
+            className="absolute left-9 top-10 hidden h-[calc(100%-6rem)] w-px bg-gradient-to-b from-coral-400/50 via-mint-400/50 to-sage-400/50 sm:block"
           />
 
           {/* Stage 01 - Understand: context, not checkboxes */}
           <section className="relative mb-10">
             <div className="flex items-start gap-5">
-              <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white font-display text-xs font-bold text-plum-600 ring-2 ring-plum-400 dark:bg-ink-900 dark:text-plum-300">
+              <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white font-display text-xs font-bold text-coral-500 ring-2 ring-coral-400 dark:bg-ink-900 dark:text-coral-300">
                 01
               </span>
               <div className="card flex-1 p-5">
                 <div className="flex items-start gap-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-plum-500/15 text-plum-600 dark:bg-plum-500/20 dark:text-plum-300">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blush-100 text-coral-500 dark:bg-coral-500/15 dark:text-coral-300">
                     <Compass className="h-5 w-5" />
                   </span>
                   <div>
@@ -279,10 +276,10 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
                             <button
                               onClick={() => toggle(id)}
                               aria-pressed={isDone}
-                              className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400 ${
+                              className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 ${
                                 isDone
-                                  ? 'border-sage-400/50 bg-sage-500/10'
-                                  : 'border-ink-200/80 bg-white hover:border-plum-400 hover:bg-plum-500/5 dark:border-ink-800 dark:bg-ink-900 dark:hover:border-plum-600'
+                                  ? 'border-sage-400/60 bg-mint-100/70'
+                                  : 'border-ink-200/80 bg-white hover:border-coral-300 hover:bg-coral-50/50 dark:border-ink-800 dark:bg-ink-900 dark:hover:border-coral-400'
                               }`}
                             >
                               {isDone ? (
@@ -312,7 +309,7 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
 
       {situation.officialSources && situation.officialSources.length > 0 && (
         <div className="card mt-6 p-6">
-          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-plum-700 dark:text-lavender-300">
+          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-sage-700 dark:text-mint-300">
             <ExternalLink className="h-4 w-4" /> Official sources &amp; live information
           </h3>
           <ul className="mt-3 space-y-2">
@@ -322,7 +319,7 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
                   href={src.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-plum-700 hover:text-plum-800 dark:text-lavender-300 dark:hover:text-plum-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-sage-700 hover:text-coral-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 dark:text-mint-300 dark:hover:text-coral-300"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> {src.label}
                 </a>

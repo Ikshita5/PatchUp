@@ -26,10 +26,10 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-coral-500/30 bg-coral-500/5 p-5 dark:border-coral-500/25 dark:bg-coral-500/10"
+        className="rounded-2xl border border-coral-300/70 bg-coral-50/80 p-5 dark:border-coral-500/40 dark:bg-coral-500/10"
       >
         <div className="flex items-start gap-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-coral-500 text-ink-50 shadow-md shadow-coral-500/30">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-coral-400 text-white shadow-md shadow-coral-400/30">
             <Siren className="h-6 w-6" />
           </span>
           <div className="flex-1">
@@ -37,14 +37,14 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
               In immediate danger? Contact emergency services. Do not wait for an online recovery plan.
             </p>
             <p className="mt-1.5 text-sm leading-relaxed text-coral-700/90 dark:text-coral-200/80">
-              Call <a href="tel:112" className="font-bold underline decoration-coral-400 underline-offset-2 hover:text-coral-600 dark:text-coral-300">112</a> (India&apos;s integrated emergency number) or your local emergency services right away.
+              Call <a href="tel:112" className="font-bold underline decoration-coral-300 underline-offset-2 hover:text-coral-500 dark:text-coral-300">112</a> (India&apos;s integrated emergency number) or your local emergency services right away.
             </p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs">
               <a
                 href="https://www.india.gov.in/directory/helpline"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-plum-700 hover:text-plum-800 dark:text-lavender-300 dark:hover:text-plum-200"
+                className="inline-flex items-center gap-1 font-semibold text-plum-700 hover:text-coral-500 dark:text-ink-300 dark:hover:text-coral-300"
               >
                 Official helpline directory <ExternalLink className="h-3 w-3" />
               </a>
@@ -52,7 +52,7 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
                 href="https://sachet.ndma.gov.in/HelpDesk"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-plum-700 hover:text-plum-800 dark:text-lavender-300 dark:hover:text-plum-200"
+                className="inline-flex items-center gap-1 font-semibold text-plum-700 hover:text-coral-500 dark:text-ink-300 dark:hover:text-coral-300"
               >
                 NDMA SACHET (disaster contacts) <ExternalLink className="h-3 w-3" />
               </a>
@@ -66,11 +66,11 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
   return (
     <section
       aria-labelledby="emergency-heading"
-      className="overflow-hidden rounded-2xl border border-coral-500/30 bg-white/90 shadow-lg shadow-coral-500/10 dark:bg-ink-900/80"
+      className="overflow-hidden rounded-2xl border border-coral-300/70 bg-white/90 shadow-lg shadow-coral-400/10 dark:border-coral-500/40 dark:bg-ink-900/85"
     >
-      <div className="bg-gradient-to-r from-coral-600 to-coral-500 px-6 py-5 sm:px-8">
+      <div className="bg-gradient-to-r from-coral-500 to-coral-400 px-6 py-5 sm:px-8">
         <div className="flex items-start gap-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
             <Siren className="h-6 w-6" />
           </span>
           <div>
@@ -79,12 +79,12 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
             </h2>
             <a
               href="tel:112"
-              className="mt-3 inline-flex items-center gap-3 rounded-xl bg-white px-5 py-3 font-bold text-coral-700 shadow-md transition-transform hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="mt-3 inline-flex items-center gap-3 rounded-xl bg-white px-5 py-3 font-bold text-coral-600 shadow-md transition-transform hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Phone className="h-5 w-5" />
               <span>
                 Call <span className="text-2xl tracking-wide">112</span>
-                <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-coral-500">
+                <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-coral-400">
                   India · Integrated Emergency Response
                 </span>
               </span>
@@ -104,7 +104,7 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
               <li key={h.number}>
                 <a
                   href={`tel:${h.number}`}
-                  className="group flex items-center gap-3 rounded-xl border border-ink-200/80 bg-ink-50/60 px-4 py-3 transition-all hover:border-coral-400 hover:bg-coral-500/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 dark:border-ink-700 dark:bg-ink-950/40"
+                  className="group flex items-center gap-3 rounded-xl border border-ink-200/80 bg-mint-100/50 px-4 py-3 transition-all hover:border-coral-300 hover:bg-coral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 dark:border-ink-700 dark:bg-ink-950/40"
                 >
                   <span className="w-12 shrink-0 text-lg font-bold tracking-wide text-coral-600 dark:text-coral-300">
                     {h.number}
@@ -116,9 +116,9 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
             ))}
         </ul>
 
-        <div className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 dark:border-amber-500/25 dark:bg-amber-500/10">
-          <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-300" />
+        <div className="mt-6 rounded-xl border border-coral-200 bg-coral-50/60 px-4 py-3 dark:border-coral-500/30 dark:bg-coral-500/10">
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-coral-800 dark:text-coral-200">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-coral-500 dark:text-coral-300" />
             Availability and routing can vary by service and location. For state and district
             disaster contacts, refer to the official NDMA SACHET directory. This list does not
             cover every local emergency contact in India - verify locally where possible.
@@ -127,7 +127,7 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
 
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-500 dark:text-ink-400">
-            <ShieldAlert className="h-4 w-4 text-plum-500 dark:text-plum-300" /> Official resources
+            <ShieldAlert className="h-4 w-4 text-plum-600 dark:text-plum-300" /> Official resources
           </span>
           {officialLinks.map((l) => (
             <a
@@ -135,7 +135,7 @@ export function EmergencyHelp({ variant = 'panel' }: EmergencyHelpProps) {
               href={l.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-plum-700 hover:text-plum-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum-400 dark:text-lavender-300 dark:hover:text-plum-200"
+              className="inline-flex items-center gap-1.5 font-semibold text-plum-700 hover:text-coral-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-400 dark:text-ink-300 dark:hover:text-coral-300"
             >
               {l.label} <ExternalLink className="h-3.5 w-3.5" />
             </a>
