@@ -79,7 +79,7 @@ type Status =
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const DEFAULT_VIEW: [number, number] = [20.5937, 78.9629]; // India overview
@@ -115,29 +115,34 @@ interface OverpassElement {
 }
 
 /** Runs one Overpass query against the first working endpoint.
- *  Throws on total failure; returns parsed elements. */
+ *  Retries transient failures (429/5xx/network) once per endpoint with a
+ *  short backoff before moving on; throws only if every attempt fails. */
 async function runOverpass(query: string, signal: AbortSignal): Promise<OverpassElement[]> {
   let lastError: unknown = null;
   for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      // URLSearchParams sends Content-Type: application/x-www-form-urlencoded.
-      // A raw string body would send text/plain, which Overpass rejects (HTTP 406).
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: new URLSearchParams({ data: query }),
-        signal,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const contentType = res.headers.get('content-type') ?? '';
-      if (!contentType.includes('application/json')) {
-        // Some mirrors answer 200 with an HTML error page.
-        throw new Error('invalid response');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        // URLSearchParams sends Content-Type: application/x-www-form-urlencoded.
+        // A raw string body would send text/plain, which Overpass rejects (HTTP 406).
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          body: new URLSearchParams({ data: query }),
+          signal,
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = res.headers.get('content-type') ?? '';
+        if (!contentType.includes('application/json')) {
+          // Some mirrors answer 200 with an HTML error page.
+          throw new Error('invalid response');
+        }
+        const data = (await res.json()) as { elements?: OverpassElement[] };
+        return Array.isArray(data.elements) ? data.elements : [];
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') throw err;
+        lastError = err;
+        // Back off briefly before retrying so rate limits can recover.
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 1200));
       }
-      const data = (await res.json()) as { elements?: OverpassElement[] };
-      return Array.isArray(data.elements) ? data.elements : [];
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') throw err;
-      lastError = err;
     }
   }
   throw lastError ?? new Error('overpass failed');
@@ -220,12 +225,12 @@ export function NearbyEssentialsMap() {
         for (const radiusKm of RADII_KM) {
           setStatus({ kind: 'searching', area: areaLabel, radiusKm });
           const radiusM = Math.round(radiusKm * 1000);
+          // "nwr" covers nodes, ways and relations in one clause, keeping the
+          // query small and cheap for the public provider.
           const clauses = cat.selectors
             .map(
               ({ tag, value }) =>
-                `node(around:${radiusM},${lat},${lon})["${tag}"="${value}"];` +
-                `way(around:${radiusM},${lat},${lon})["${tag}"="${value}"];` +
-                `relation(around:${radiusM},${lat},${lon})["${tag}"="${value}"];`,
+                `nwr(around:${radiusM},${lat},${lon})["${tag}"="${value}"];`,
             )
             .join('');
           const query = `[out:json][timeout:25];(${clauses});out center 150;`;
