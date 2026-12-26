@@ -83,7 +83,9 @@ const OVERPASS_ENDPOINTS = [
 ];
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const DEFAULT_VIEW: [number, number] = [20.5937, 78.9629]; // India overview
-const RADII_KM = [3.5, 8, 15, 20];
+// Progressive radii: expand only after a successful but empty response.
+// 50 km is a practical ceiling that Overpass handles without timing out.
+const RADII_KM = [5, 10, 25, 50];
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
@@ -150,6 +152,19 @@ function Recenter({ center }: { center: [number, number] | null }) {
   return null;
 }
 
+/** Pans to a specific place when the user selects it from the list. */
+function FlyToPlace({ point }: { point: [number, number] | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (point) map.setView(point, 15, { duration: 0.6 });
+  }, [point, map]);
+  return null;
+}
+
+function formatDistance(km: number): string {
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+}
+
 export function NearbyEssentialsMap() {
   const [center, setCenter] = useState<[number, number] | null>(null);
   const [origin, setOrigin] = useState<{ lat: number; lon: number } | null>(null);
@@ -158,6 +173,7 @@ export function NearbyEssentialsMap() {
   const [selected, setSelected] = useState<Place | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [lastRadiusKm, setLastRadiusKm] = useState<number | null>(null);
+  const [focusPoint, setFocusPoint] = useState<[number, number] | null>(null);
   const [manualQuery, setManualQuery] = useState('');
 
   // Search bookkeeping: active request cancellation + short-lived result cache.
@@ -212,7 +228,7 @@ export function NearbyEssentialsMap() {
                 `relation(around:${radiusM},${lat},${lon})["${tag}"="${value}"];`,
             )
             .join('');
-          const query = `[out:json][timeout:25];(${clauses});out center 80;`;
+          const query = `[out:json][timeout:25];(${clauses});out center 150;`;
 
           const elements = await runOverpass(query, controller.signal);
 
@@ -241,7 +257,7 @@ export function NearbyEssentialsMap() {
           // Category safety net: if the query somehow matched nothing usable,
           // keep expanding only on genuinely empty successful responses.
           if (found.length > 0) {
-            const trimmed = found.slice(0, 60);
+            const trimmed = found.slice(0, 100);
             cacheRef.current.set(cacheKey, { at: Date.now(), places: trimmed, radiusKm });
             setPlaces(trimmed);
             setLastRadiusKm(radiusKm);
@@ -462,6 +478,7 @@ export function NearbyEssentialsMap() {
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           <Recenter center={center} />
+          <FlyToPlace point={focusPoint} />
           {origin && (
             <CircleMarker
               center={[origin.lat, origin.lon]}
@@ -484,7 +501,7 @@ export function NearbyEssentialsMap() {
               })}
               eventHandlers={{ click: () => setSelected(p) }}
             >
-              <Popup>{p.name}</Popup>
+              <Popup>{p.name} · {formatDistance(p.distanceKm)}</Popup>
             </Marker>
           ))}
         </MapContainer>
@@ -508,9 +525,7 @@ export function NearbyEssentialsMap() {
                 )}
                 {origin && (
                   <p className="mt-0.5 text-xs font-semibold text-sage-600 dark:text-sage-300">
-                    {selected.distanceKm < 1
-                      ? `${Math.round(selected.distanceKm * 1000)} m away`
-                      : `${selected.distanceKm.toFixed(1)} km away`}
+                    {formatDistance(selected.distanceKm)} away
                   </p>
                 )}
                 {phoneOf(selected) && (
@@ -542,13 +557,49 @@ export function NearbyEssentialsMap() {
         )}
       </div>
 
+      {/* Nearby-place list with distances */}
+      {places.length > 0 && !busy && (
+        <ul
+          className="max-h-44 divide-y divide-ink-200/60 overflow-y-auto border-b border-ink-200/70 dark:divide-ink-800 dark:border-ink-800"
+          aria-label="Nearby facilities"
+        >
+          {places.map((p) => {
+            const rowClass =
+              selected?.osmKey === p.osmKey
+                ? 'bg-coral-50/80 dark:bg-coral-500/15'
+                : 'hover:bg-coral-50/60 dark:hover:bg-coral-500/10';
+            return (
+              <li key={p.osmKey}>
+                <button
+                  onClick={() => {
+                    setSelected(p);
+                    setFocusPoint([p.lat, p.lon]);
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-400 ${rowClass}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-ink-900 dark:text-ink-100">{p.name}</span>
+                    {addressOf(p) && (
+                      <span className="block truncate text-xs text-ink-500 dark:text-ink-400">{addressOf(p)}</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold text-sage-600 dark:text-sage-300">
+                    {formatDistance(p.distanceKm)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
       {/* Result count / empty state */}
       <div className="border-t border-ink-200/70 px-4 py-2.5 text-xs text-ink-500 dark:border-ink-800 dark:text-ink-400" aria-live="polite">
         {busy
           ? 'Updating results...'
           : origin
             ? places.length > 0
-              ? `${places.length} ${catDef.label.toLowerCase()} within ${lastRadiusKm ?? 3.5} km of the search point. Click a marker for details.`
+              ? `${places.length} ${catDef.label.toLowerCase()} within ${lastRadiusKm ?? 5} km of the search point. Click a marker or list entry for details.`
               : 'No results to show for the current search.'
             : 'Use my location or search an area to see nearby facilities. Location is optional and never stored.'}
       </div>
