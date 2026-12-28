@@ -107,8 +107,7 @@ function App() {
       <footer className="border-t border-ink-200/70 bg-white/70 dark:border-ink-800 dark:bg-ink-950/70">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-ink-500 sm:flex-row sm:px-6">
           <p>
-            <span className="font-bold text-ink-800 dark:text-ink-100">PatchUp</span> - a prototype. Sample
-            guidance only, nothing is stored or shared. Emergency contacts are India-specific.
+            <span className="font-bold text-ink-800 dark:text-ink-100">PatchUp</span> - PatchUp - a prototype providing sample guidance. Recovery-plan progress is saved locally on this device only; assessment answers are not saved or shared. Emergency contacts are India-specific.
           </p>
           <p>In an emergency, call 112 or your local emergency services.</p>
         </div>
