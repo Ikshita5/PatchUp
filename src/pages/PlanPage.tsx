@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   RotateCcw,
@@ -75,18 +75,83 @@ const stages: Stage[] = [
   },
 ];
 
+function normalizeProgressText(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// Use the stage and step text rather than the step's array position, so reordering
+// the plan does not accidentally move a user's saved completion to another step.
+function getProgressStepId(stageKey: Stage['key'], step: string) {
+  return `${stageKey}:${normalizeProgressText(step)}`;
+}
+
+function readSavedProgress(storageKey: string): Set<string> {
+  try {
+    if (typeof window === 'undefined') return new Set();
+
+    const saved = window.localStorage.getItem(storageKey);
+    if (!saved) return new Set();
+
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return new Set();
+
+    return new Set(
+      parsed.filter((item): item is string => typeof item === 'string'),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
 export function PlanPage({ situation, answers, customNote, onBack, onRestart }: PlanPageProps) {
-  const [done, setDone] = useState<Set<string>>(new Set());
+  const cat = getCategory(situation.categoryId);
+
+  // Keep each situation's progress separate on this browser and device.
+  const storageKey = `patchup-progress:v1:${situation.categoryId}:${normalizeProgressText(situation.title)}`;
+
+  const allSteps = useMemo(
+    () => stages.flatMap((stage) =>
+      situation.plan[stage.key].map((step) => getProgressStepId(stage.key, step)),
+    ),
+    [situation],
+  );
+
+  const [done, setDone] = useState<Set<string>>(() => {
+    const saved = readSavedProgress(storageKey);
+    return new Set([...saved].filter((id) => allSteps.includes(id)));
+  });
+  const [loadedStorageKey, setLoadedStorageKey] = useState(storageKey);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'unavailable'>('saved');
   const [showUrgent, setShowUrgent] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const cat = getCategory(situation.categoryId);
+  // Restore saved progress when a different situation is opened.
+  useEffect(() => {
+    const saved = readSavedProgress(storageKey);
+    const validProgress = new Set(
+      [...saved].filter((id) => allSteps.includes(id)),
+    );
 
-  const allSteps = useMemo(
-    () => stages.flatMap((p) => situation.plan[p.key].map((_, idx) => `${p.key}-${idx}`)),
-    [situation],
-  );
-  const progress = Math.round((done.size / allSteps.length) * 100);
+    setDone(validProgress);
+    setLoadedStorageKey(storageKey);
+  }, [storageKey, allSteps]);
+
+  // Save automatically whenever a step is checked or unchecked.
+  useEffect(() => {
+    // Prevent the previous situation's progress from being written under a new key.
+    if (loadedStorageKey !== storageKey) return;
+
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify([...done]));
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('unavailable');
+    }
+  }, [done, storageKey, loadedStorageKey]);
+
+  const progress = allSteps.length
+    ? Math.round((done.size / allSteps.length) * 100)
+    : 0;
 
   const toggle = (id: string) =>
     setDone((prev) => {
@@ -96,18 +161,29 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
       return next;
     });
 
+  const resetProgress = () => {
+    if (done.size === 0) return;
+
+    if (window.confirm('Reset saved progress for this recovery plan?')) {
+      setDone(new Set());
+    }
+  };
+
   const copyPlan = async () => {
     const lines = [
       situation.title.toUpperCase(),
       customNote ? `Your situation: ${customNote}` : '',
       '',
-      ...stages.flatMap((p) => [
-        `${p.label.toUpperCase()} - ${p.tagline}`,
-        ...situation.plan[p.key].map((s, i) => `[${done.has(`${p.key}-${i}`) ? 'x' : ' '}] ${s}`),
+      ...stages.flatMap((stage) => [
+        `${stage.label.toUpperCase()} - ${stage.tagline}`,
+        ...situation.plan[stage.key].map((step) =>
+          `[${done.has(getProgressStepId(stage.key, step)) ? 'x' : ' '}] ${step}`,
+        ),
         '',
       ]),
       'Made with PatchUp',
     ].filter(Boolean);
+
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
@@ -161,7 +237,7 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
         </div>
       )}
 
-      {/* Progress + copy */}
+      {/* Progress + save status + actions */}
       <div className="card mt-8 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-200/70 bg-mint-100/40 px-6 py-4 dark:border-ink-800 dark:bg-ink-950/40">
           <div className="flex items-center gap-3">
@@ -184,12 +260,26 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
                 {done.size} of {allSteps.length} steps done
               </p>
               <p className="text-xs text-ink-500 dark:text-ink-400">One step at a time is still progress.</p>
+              <p className="mt-1 text-xs text-sage-600 dark:text-mint-300" role="status" aria-live="polite">
+                {saveStatus === 'saved'
+                  ? '✓ Progress saved on this device'
+                  : 'Progress could not be saved on this device.'}
+              </p>
             </div>
           </div>
-          <button onClick={copyPlan} className="btn-secondary !px-4 !py-2 text-sm">
-            {copied ? <Check className="h-4 w-4 text-sage-500" /> : <Share2 className="h-4 w-4" />}
-            {copied ? 'Copied' : 'Copy plan'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={resetProgress}
+              disabled={done.size === 0}
+              className="btn-secondary !px-3 !py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw className="h-4 w-4" /> Reset progress
+            </button>
+            <button onClick={copyPlan} className="btn-secondary !px-4 !py-2 text-sm">
+              {copied ? <Check className="h-4 w-4 text-sage-500" /> : <Share2 className="h-4 w-4" />}
+              {copied ? 'Copied' : 'Copy plan'}
+            </button>
+          </div>
         </div>
 
         {/* ── Journey timeline ─────────────────────────────────────── */}
@@ -268,8 +358,8 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
                     </div>
 
                     <ul className="mt-5 space-y-3">
-                      {situation.plan[stage.key].map((step, idx) => {
-                        const id = `${stage.key}-${idx}`;
+                      {situation.plan[stage.key].map((step) => {
+                        const id = getProgressStepId(stage.key, step);
                         const isDone = done.has(id);
                         return (
                           <li key={id}>
@@ -337,7 +427,8 @@ export function PlanPage({ situation, answers, customNote, onBack, onRestart }: 
       )}
 
       <p className="mt-8 text-center text-xs leading-relaxed text-ink-400 dark:text-ink-500">
-        PatchUp provides general guidance, not professional advice. Emergency contacts are
+        PatchUp provides general guidance, not professional advice. Recovery-plan progress is saved
+        locally on this device only; assessment answers are not saved or shared. Emergency contacts are
         India-specific; availability and routing can vary by service and location. When a situation
         involves danger to health, safety, or legal standing, contact the appropriate real-world service.
       </p>
