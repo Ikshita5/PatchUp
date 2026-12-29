@@ -8,7 +8,7 @@
 *A little clarity for life's unexpected moments.*
 
 [![Live Demo](https://img.shields.io/badge/🌐_LIVE_DEMO-Visit_PatchUp-C77D91?style=for-the-badge)](https://patchup.bolt.host)
-[![Round 2 Presentation](https://img.shields.io/badge/📑_ROUND_2_PRESENTATION-View_PDF-8296D8?style=for-the-badge)](https://github.com/Ikshita5/PatchUp/blob/main/PHANTOM%20(%20WORST%20DAY%20EVER)%20ROUND%202.pdf)
+[![Round 2 Presentation](https://img.shields.io/badge/📑_ROUND_2_PRESENTATION-View_PDF-8296D8?style=for-the-badge)](https://github.com/Ikshita5/PatchUp/blob/main/PatchUp_Round2_Presentation.pdf)
 [![GitHub](https://img.shields.io/badge/SOURCE_CODE-GitHub-333333?style=for-the-badge&logo=github)](https://github.com/Ikshita5/PatchUp)
 
 </div>
